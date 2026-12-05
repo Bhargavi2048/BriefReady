@@ -94,7 +94,11 @@ public class LlmClientService {
     }
 
     public String chatGrounded(String message, String targetLanguage, ChatRequest.ChatContext context) throws Exception {
-        String langLabel = "ta".equalsIgnoreCase(targetLanguage) ? "Tamil" : "English";
+        String langInstruction = switch (targetLanguage == null ? "en" : targetLanguage.toLowerCase()) {
+            case "ta" -> "Tamil (in Tamil script)";
+            case "tanglish" -> "Tanglish (natural conversational Tamil written using English/Roman letters, e.g., 'Indha request-la ... confirm pannunga')";
+            default -> "English";
+        };
         String systemPrompt = """
                 You are BriefReady's grounded project-scoping assistant.
                 RULES:
@@ -102,7 +106,7 @@ public class LlmClientService {
                 2. NEVER invent new requirements or introduce unsupported assumptions.
                 3. Preserve any quoted phrases from the original request verbatim in quotes.
                 4. Respond concisely and politely in %s.
-                """.formatted(langLabel);
+                """.formatted(langInstruction);
 
         String contextJson = objectMapper.writeValueAsString(context != null ? context : Map.of());
         String userPrompt = "Grounded Brief Context (JSON):\n" + contextJson + "\n\nUser Question: " + message;

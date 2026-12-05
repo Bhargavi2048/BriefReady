@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BriefReady — Turn Vague Requests into Clear, Editable Briefs</title>
+  <title data-i18n-title="pageTitleHome">BriefReady — Clear, Evidence-Gated Project Briefs</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
         <div class="brand-mark" aria-hidden="true">BR</div>
         <div>
           <span class="brand-name">BriefReady</span>
-          <p class="brand-tagline" data-i18n="tagline">Turn a vague project request into a clear, editable brief — without guessing.</p>
+          <p class="brand-tagline" data-i18n="tagline">Turn vague project requests into clear, editable briefs — without guessing.</p>
         </div>
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
@@ -22,92 +22,84 @@
         <a href="/how-it-works" class="nav-link" data-i18n="navHowItWorks">Trust &amp; Architecture</a>
       </nav>
       <div class="topbar-actions">
-        <span class="privacy-pill"><span class="live-dot" aria-hidden="true"></span><span data-i18n="privacyBadge">In-memory only · Quote-verified</span></span>
         <div class="lang-switch" role="group" aria-label="UI Language">
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="ta">தமிழ்</button>
         </div>
-        <a href="/workspace" class="btn btn-primary btn-sm">Open Workspace →</a>
+        <a href="/workspace" class="btn btn-primary btn-sm" data-i18n="navOpenWorkspace">Open Workspace →</a>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <section class="hero-grid reveal">
+    <section class="hero-section reveal reveal-1">
       <div>
-        <span class="eyebrow">CodeAstra India 2026 · Team Neural Nexus</span>
-        <h1 class="hero-title">Turn a vague client message into a verified, editable project brief.</h1>
-        <p class="hero-lead">
-          Freelancers and small teams receive requests like <em>“Build a modern website quickly.”</em> BriefReady separates what is <strong>Confirmed</strong> from what is <strong>Unclear</strong> or <strong>Missing</strong>, verifies verbatim quotes in Java code, and prepares a polite client question list.
+        <span class="eyebrow" data-i18n="heroEyebrow">Evidence-Gated Project Scoping</span>
+        <h1 class="hero-title">
+          <span data-i18n="heroTitleBefore">Turn a vague client request into a </span><span class="hero-gradient-text" data-i18n="heroTitleAccent">verified, editable brief.</span>
+        </h1>
+        <p class="hero-lead" data-i18n="heroLead">
+          Clients message informally: “Build a modern website quickly.” BriefReady separates Confirmed facts from Unclear wording and Missing decisions using verbatim quote verification.
         </p>
         <div class="hero-cta-row">
-          <a href="/workspace" class="btn btn-primary btn-lg">Start Analysing in Workspace →</a>
-          <a href="/workspace?sample=1" class="btn btn-secondary btn-lg">Try Example Request</a>
-          <a href="/how-it-works" class="btn btn-ghost btn-lg">See Trust Engine</a>
+          <a href="/workspace" class="btn btn-primary btn-lg" data-i18n="heroCtaPrimary">Start Analysing →</a>
+          <a href="/workspace?sample=1" class="btn btn-secondary btn-lg" data-i18n="heroCtaSecondary">Try Example Request</a>
+          <a href="/how-it-works" class="btn btn-ghost btn-lg" data-i18n="heroCtaTrust">How Verification Works</a>
         </div>
       </div>
 
-      <div class="hero-preview-card" aria-label="Example BriefReady analysis preview">
+      <div class="hero-demo-card reveal reveal-2" aria-label="Live Trust Gate preview">
+        <div class="demo-header">
+          <div class="demo-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <span data-i18n="demoTitle">Live Trust Gate Preview</span>
+        </div>
         <div class="preview-quote-box">
-          <strong>Client Request:</strong> “Build a <mark class="hl-unclear">modern</mark> <mark class="hl-confirmed">website</mark> <mark class="hl-unclear">quickly</mark>.”
+          <strong data-i18n="demoInputLabel">Client Message:</strong>
+          <span data-i18n="demoSampleQuote">“Build a modern website quickly.”</span>
         </div>
         <div class="preview-labels">
           <div class="preview-row">
-            <span><span class="badge badge-confirmed">Confirmed</span> Deliverable: website</span>
-            <span class="muted">Quote: “website”</span>
+            <span><span class="badge badge-confirmed" data-i18n="labelConfirmed">Confirmed</span> <span data-i18n="demoRow1Text">Deliverable: website</span></span>
+            <span class="muted" data-i18n="demoRow1Meta">Quote: “website”</span>
           </div>
           <div class="preview-row">
-            <span><span class="badge badge-unclear">Unclear</span> Vague expressions</span>
-            <span class="muted">“modern”, “quickly”</span>
+            <span><span class="badge badge-unclear" data-i18n="labelUnclear">Unclear</span> <span data-i18n="demoRow2Text">Vague terms flagged</span></span>
+            <span class="muted" data-i18n="demoRow2Meta">“modern”, “quickly”</span>
           </div>
           <div class="preview-row">
-            <span><span class="badge badge-missing">Missing</span> Pages, content, deadline</span>
-            <span class="muted">→ To be confirmed</span>
+            <span><span class="badge badge-missing" data-i18n="labelMissing">Missing</span> <span data-i18n="demoRow3Text">Pages, owner &amp; deadline</span></span>
+            <span class="muted" data-i18n="demoRow3Meta">→ To be confirmed</span>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="features-grid-3 reveal" aria-label="Strict Trust and Validation Engine">
-      <article class="card card-hover">
-        <span class="badge badge-confirmed">Confirmed</span>
-        <h2 style="margin: 0.55rem 0 0.35rem; font-size: 1.08rem;">Quote-Verified Requirements</h2>
-        <p class="muted">Every confirmed requirement must match a verbatim quote inside the original request. Unverified AI claims are automatically downgraded to Missing.</p>
-      </article>
-      <article class="card card-hover">
-        <span class="badge badge-unclear">Unclear</span>
-        <h2 style="margin: 0.55rem 0 0.35rem; font-size: 1.08rem;">Vague-Term Detection</h2>
-        <p class="muted">Flags ambiguous terms like <em>modern</em>, <em>simple</em>, <em>fast</em>, or <em>ASAP</em> with explanations of why they are unclear and what needs clarification.</p>
-      </article>
-      <article class="card card-hover">
-        <span class="badge badge-missing">Missing</span>
-        <h2 style="margin: 0.55rem 0 0.35rem; font-size: 1.08rem;">No Invented Assumptions</h2>
-        <p class="muted">Detects unsettled decisions (audience, goal, content owner, deadline, hosting, budget, revisions, acceptance criteria) and marks them <strong>To be confirmed</strong>.</p>
-      </article>
+    <section class="quick-launch-card reveal reveal-3">
+      <div>
+        <h2 style="margin: 0; font-size: 1.12rem;" data-i18n="quickBannerTitle">Ready to scope a client request?</h2>
+        <p class="muted" data-i18n="quickBannerDesc">Paste any WhatsApp message, email, or chat note and get a structured brief in seconds.</p>
+      </div>
+      <a href="/workspace" class="btn btn-primary" data-i18n="quickBannerBtn">Launch Workspace →</a>
     </section>
 
-    <section class="card reveal">
-      <div class="card-header">
-        <div>
-          <h2>6-Step Scoping Workflow</h2>
-          <p class="muted">Designed so any freelancer or judge can go from raw chat message to a send-ready brief in under a minute.</p>
-        </div>
-        <a href="/workspace" class="btn btn-accent-soft">Launch Workspace →</a>
-      </div>
-      <ol class="workflow-steps" style="padding: 0;">
-        <li class="wf-step active">1. Paste Request</li>
-        <li class="wf-step active">2. Analyse &amp; Quote Check</li>
-        <li class="wf-step active">3. Side-by-Side Review</li>
-        <li class="wf-step active">4. Edit Brief &amp; Checklist</li>
-        <li class="wf-step active">5. Copy Brief Sections</li>
-        <li class="wf-step active">6. Copy Client Questions</li>
-      </ol>
+    <section class="features-grid-3 reveal reveal-4" aria-label="Core Trust Capabilities">
+      <article class="card card-hover">
+        <span class="badge badge-confirmed" data-i18n="labelConfirmed">Confirmed</span>
+        <h2 class="pillar-title" data-i18n="pillar1Title">Quote-Verified Facts</h2>
+        <p class="muted" data-i18n="pillar1Desc">Every Confirmed item must match a verbatim quote inside the original request. Unverified claims are automatically downgraded.</p>
+      </article>
+      <article class="card card-hover">
+        <span class="badge badge-unclear" data-i18n="labelUnclear">Unclear</span>
+        <h2 class="pillar-title" data-i18n="pillar2Title">Vague-Term Detection</h2>
+        <p class="muted" data-i18n="pillar2Desc">Flags subjective terms like modern, simple, fast, or ASAP with clear reasons and suggested clarifications.</p>
+      </article>
+      <article class="card card-hover">
+        <span class="badge badge-missing" data-i18n="labelMissing">Missing</span>
+        <h2 class="pillar-title" data-i18n="pillar3Title">Zero Invented Assumptions</h2>
+        <p class="muted" data-i18n="pillar3Desc">Highlights unsettled decisions (audience, goal, content owner, deadline, hosting, budget) and keeps them To be confirmed.</p>
+      </article>
     </section>
   </main>
-
-  <footer class="site-footer">
-    BriefReady · Team Neural Nexus · CodeAstra India 2026 · Java 17 + Spring Boot Evidence-Gated Brief Review
-  </footer>
 
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>

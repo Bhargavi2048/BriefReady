@@ -104,6 +104,13 @@ class BriefControllerIntegrationTest {
 
         mockMvc.perform(post("/api/chat")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Questions in Tanglish\",\"targetLanguage\":\"tanglish\",\"context\":{\"questions\":[{\"priority\":\"High\",\"question\":\"How many pages or screens do you need?\"}]}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.detectedLanguage").value("tanglish"))
+                .andExpect(jsonPath("$.reply", containsString("Vanakkam")));
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"   \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", not(blankOrNullString())));

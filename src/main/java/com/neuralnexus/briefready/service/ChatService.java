@@ -31,9 +31,16 @@ public class ChatService {
 
     public ChatResponse reply(ChatRequest request) {
         String message = request.getMessage().trim();
-        String lang = (request.getTargetLanguage() != null && !"auto".equalsIgnoreCase(request.getTargetLanguage()))
-                ? localizationService.normalizeLanguage(request.getTargetLanguage())
-                : localizationService.detectLanguage(message);
+        String requestedLang = request.getTargetLanguage();
+        String lang = (requestedLang != null && !requestedLang.isBlank() && !"auto".equalsIgnoreCase(requestedLang))
+                ? localizationService.normalizeLanguage(requestedLang)
+                : "en";
+        String lowerMsg = message.toLowerCase(Locale.ROOT);
+        if (lowerMsg.contains("tanglish")) {
+            lang = "tanglish";
+        } else if (lowerMsg.contains("tamil") || lowerMsg.contains("தமிழ்")) {
+            lang = "ta";
+        }
 
         String fallbackReason = null;
         if (llmClientService.isEnabled()) {
@@ -61,37 +68,51 @@ public class ChatService {
         List<RequirementItem> unclear = items.stream().filter(i -> "Unclear".equals(i.getLabel())).toList();
         List<RequirementItem> missing = items.stream().filter(i -> "Missing".equals(i.getLabel())).toList();
 
-        if (lower.contains("translate") || lower.contains("tamil") || lower.contains("தமிழ்") || lower.contains("questions") || lower.contains("client message")) {
-            String targetLang = (lower.contains("tamil") || lower.contains("தமிழ்")) ? "ta" : lang;
+        if (lower.contains("translate") || lower.contains("tanglish") || lower.contains("tamil") || lower.contains("தமிழ்") || lower.contains("questions") || lower.contains("client message")) {
+            String targetLang = lower.contains("tanglish")
+                    ? "tanglish"
+                    : ((lower.contains("tamil") || lower.contains("தமிழ்")) ? "ta" : lang);
             return localizationService.formatQuestionsMessage(questions, targetLang);
         }
 
-        if (lower.contains("why") || lower.contains("unclear") || lower.contains("vague") || lower.contains("ஏன்")) {
+        if (lower.contains("why") || lower.contains("unclear") || lower.contains("vague") || lower.contains("ஏன்") || lower.contains("yen")) {
             if (unclear.isEmpty()) {
-                return "ta".equals(lang)
-                        ? "தற்போதைய பகுப்பாய்வில் தெளிவற்ற (Unclear) சொற்கள் எதுவும் இல்லை."
-                        : "There are no vague terms flagged as Unclear in the current analysis.";
+                if ("ta".equals(lang)) {
+                    return "தற்போதைய பகுப்பாய்வில் தெளிவற்ற (Unclear) சொற்கள் எதுவும் இல்லை.";
+                }
+                if ("tanglish".equals(lang)) {
+                    return "Current analysis-la endha Unclear words-um flag aagala.";
+                }
+                return "There are no vague terms flagged as Unclear in the current analysis.";
             }
             String details = unclear.stream()
                     .map(u -> "• \"" + u.getQuote() + "\" — " + u.getReason())
                     .collect(Collectors.joining("\n"));
-            return "ta".equals(lang)
-                    ? "இந்த அசல் சொற்களுக்குப் பல பொருள்கள் இருக்கலாம் என்பதால் இவை Unclear எனக் குறிக்கப்பட்டுள்ளன:\n" + details
-                    : "These exact phrases are flagged Unclear because they leave room for different interpretations:\n" + details;
+            if ("ta".equals(lang)) {
+                return "இந்த அசல் சொற்களுக்குப் பல பொருள்கள் இருக்கலாம் என்பதால் இவை Unclear எனக் குறிக்கப்பட்டுள்ளன:\n" + details;
+            }
+            if ("tanglish".equals(lang)) {
+                return "Indha exact words-kku multiple meanings irukkaradhala Unclear nu flag aayirukku:\n" + details;
+            }
+            return "These exact phrases are flagged Unclear because they leave room for different interpretations:\n" + details;
         }
 
-        if (lower.contains("missing") || lower.contains("gap") || lower.contains("to be confirmed") || lower.contains("விடுபட்ட")) {
+        if (lower.contains("missing") || lower.contains("gap") || lower.contains("to be confirmed") || lower.contains("விடுபட்ட") || lower.contains("enna illa")) {
             if (missing.isEmpty()) {
-                return "ta".equals(lang)
-                        ? "தற்போது விடுபட்ட முடிவுகள் எதுவும் இல்லை."
-                        : "No missing decisions are currently flagged.";
+                if ("ta".equals(lang)) return "தற்போது விடுபட்ட முடிவுகள் எதுவும் இல்லை.";
+                if ("tanglish".equals(lang)) return "Ippo missing decisions edhum flag aagala.";
+                return "No missing decisions are currently flagged.";
             }
             String details = missing.stream()
                     .map(m -> "• " + m.getPoint() + " (" + m.getPriority() + " priority)")
                     .collect(Collectors.joining("\n"));
-            return "ta".equals(lang)
-                    ? "கோரிக்கையில் இல்லாத முக்கிய முடிவுகள் (To be confirmed):\n" + details
-                    : "These important decisions are not specified in the request and remain \"To be confirmed\":\n" + details;
+            if ("ta".equals(lang)) {
+                return "கோரிக்கையில் இல்லாத முக்கிய முடிவுகள் (To be confirmed):\n" + details;
+            }
+            if ("tanglish".equals(lang)) {
+                return "Indha mukkiyamana decisions request-la mention aagala (To be confirmed):\n" + details;
+            }
+            return "These important decisions are not specified in the request and remain \"To be confirmed\":\n" + details;
         }
 
         String confirmedList = confirmed.isEmpty() ? "None yet" : confirmed.stream().map(c -> "\"" + c.getQuote() + "\"").collect(Collectors.joining(", "));
@@ -104,6 +125,13 @@ public class ChatService {
                     + "• தெளிவற்றது (Unclear " + unclear.size() + "): " + unclearList + "\n"
                     + "• விடுபட்டது (Missing " + missing.size() + "): " + missingList + "\n\n"
                     + "நீங்கள் கேட்கலாம்: \"Why is this unclear?\", \"What is missing?\", அல்லது \"Translate questions to Tamil\".";
+        }
+        if ("tanglish".equals(lang)) {
+            return "Indha brief-oda grounded status:\n"
+                    + "• Confirmed (" + confirmed.size() + "): " + confirmedList + "\n"
+                    + "• Unclear (" + unclear.size() + "): " + unclearList + "\n"
+                    + "• Missing (" + missing.size() + "): " + missingList + "\n\n"
+                    + "Neenga kekkalam: \"Why is this unclear?\", \"What is missing?\", or \"Questions in Tanglish\".";
         }
 
         return "Here is what is strictly grounded in your current brief:\n"

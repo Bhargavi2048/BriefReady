@@ -11,7 +11,7 @@
   const state = {
     lang: localStorage.getItem('br_lang') || 'en',
     filter: 'All',
-    activeView: 'all',
+    activeView: 'review',
     showHighlights: true,
     originalText: '',
     items: [],
@@ -21,13 +21,29 @@
     mode: 'deterministic',
     provider: 'rule-engine',
     validationLog: [],
-    exampleIdx: 0
+    exampleIdx: 0,
+    hasManualEdits: false
   };
 
-  function applyLanguage(lang) {
+  function getDict() {
+    return (window.BRIEFREADY_I18N && window.BRIEFREADY_I18N[state.lang]) || window.BRIEFREADY_I18N?.en || {};
+  }
+
+  function t(key, fallback = '') {
+    return getDict()[key] || fallback;
+  }
+
+  function applyLanguage(lang, triggerReanalyze = false) {
     state.lang = lang === 'ta' ? 'ta' : 'en';
     localStorage.setItem('br_lang', state.lang);
-    const dict = (window.BRIEFREADY_I18N && window.BRIEFREADY_I18N[state.lang]) || window.BRIEFREADY_I18N?.en || {};
+    document.documentElement.lang = state.lang;
+
+    const dict = getDict();
+    const titleEl = document.querySelector('title[data-i18n-title]');
+    if (titleEl && dict[titleEl.dataset.i18nTitle]) {
+      document.title = dict[titleEl.dataset.i18nTitle];
+    }
+
     document.querySelectorAll('[data-i18n]').forEach((node) => {
       const key = node.dataset.i18n;
       if (dict[key]) node.textContent = dict[key];
@@ -39,14 +55,25 @@
     document.querySelectorAll('.lang-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lang === state.lang);
     });
-  }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.lang-btn').forEach((btn) => {
-      btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
-    });
-    applyLanguage(state.lang);
-  });
+    if (el.requestInput) {
+      if (el.toggleHighlightsBtn) {
+        el.toggleHighlightsBtn.textContent = state.showHighlights
+          ? t('hideHighlights', 'Hide Highlights')
+          : t('showHighlights', 'Show Highlights');
+      }
+      if (state.originalText) {
+        if (triggerReanalyze && !state.hasManualEdits) {
+          runAnalyze();
+        } else {
+          renderReviewList();
+          renderChecklist();
+          renderQuestions();
+          updateEngineBadge();
+        }
+      }
+    }
+  }
 
   const el = {
     requestInput: document.getElementById('requestInput'),
@@ -59,11 +86,15 @@
     statConfirmed: document.getElementById('statConfirmed'),
     statUnclear: document.getElementById('statUnclear'),
     statMissing: document.getElementById('statMissing'),
+    statReadiness: document.getElementById('statReadiness'),
+    readinessPercentLabel: document.getElementById('readinessPercentLabel'),
+    readinessFill: document.getElementById('readinessFill'),
     statEngine: document.getElementById('statEngine'),
     statEngineDetail: document.getElementById('statEngineDetail'),
     trustBanner: document.getElementById('trustBanner'),
     sectionReview: document.getElementById('sectionReview'),
     sectionBrief: document.getElementById('sectionBrief'),
+    checklistQuestionsGrid: document.getElementById('checklistQuestionsGrid'),
     sectionChecklist: document.getElementById('sectionChecklist'),
     sectionQuestions: document.getElementById('sectionQuestions'),
     highlightedOriginal: document.getElementById('highlightedOriginal'),
@@ -101,13 +132,20 @@
     toast: document.getElementById('toast')
   };
 
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyLanguage(btn.dataset.lang, true));
+    });
+    applyLanguage(state.lang, false);
+  });
+
   if (!el.requestInput) return;
 
   function showToast(msg) {
     el.toast.textContent = msg;
     el.toast.classList.remove('hidden');
     clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => el.toast.classList.add('hidden'), 2500);
+    showToast._timer = setTimeout(() => el.toast.classList.add('hidden'), 2600);
   }
 
   function setWorkflowStep(activeStep) {
@@ -122,10 +160,76 @@
     el.charCounter.textContent = `${el.requestInput.value.length} / 5000`;
   }
 
-  function updateStats() {
-    el.statConfirmed.textContent = state.items.filter((i) => i.label === 'Confirmed').length;
-    el.statUnclear.textContent = state.items.filter((i) => i.label === 'Unclear').length;
-    el.statMissing.textContent = state.items.filter((i) => i.label === 'Missing').length;
+  function localizedLabel(label) {
+    if (label === 'Confirmed') return t('labelConfirmed', 'Confirmed');
+    if (label === 'Unclear') return t('labelUnclear', 'Unclear');
+    return t('labelMissing', 'Missing');
+  }
+
+  function animateCounter(elNode, targetValue, suffix = '') {
+    const start = 0;
+    const duration = 480;
+    const startTime = performance.now();
+    function tick(now) {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const val = Math.round(start + (targetValue - start) * eased);
+      elNode.textContent = `${val}${suffix}`;
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function updateStatsAndReadiness(animate = false) {
+    const confirmed = state.items.filter((i) => i.label === 'Confirmed').length;
+    const unclear = state.items.filter((i) => i.label === 'Unclear').length;
+    const missing = state.items.filter((i) => i.label === 'Missing').length;
+
+    const totalWeight = confirmed + unclear * 0.7 + missing;
+    const score = totalWeight > 0 ? Math.round((confirmed / totalWeight) * 100) : 0;
+
+    if (animate) {
+      el.readinessFill.style.width = '0%';
+      animateCounter(el.statConfirmed, confirmed);
+      animateCounter(el.statUnclear, unclear);
+      animateCounter(el.statMissing, missing);
+      animateCounter(el.statReadiness, score, '%');
+      animateCounter(el.readinessPercentLabel, score, '%');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          el.readinessFill.style.width = `${score}%`;
+        });
+      });
+    } else {
+      el.statConfirmed.textContent = confirmed;
+      el.statUnclear.textContent = unclear;
+      el.statMissing.textContent = missing;
+      el.statReadiness.textContent = `${score}%`;
+      el.readinessPercentLabel.textContent = `${score}%`;
+      el.readinessFill.style.width = `${score}%`;
+    }
+  }
+
+  function updateEngineBadge() {
+    el.statEngine.querySelector('strong').textContent = state.mode === 'llm'
+      ? `${t('engineLlm', 'LLM + Trust Gate')} (${state.provider})`
+      : t('engineRule', 'Rule Engine + Gate');
+    el.statEngineDetail.textContent = state.validationLog[0] || '';
+    el.trustBanner.textContent = state.validationLog.join(' · ');
+  }
+
+  function pulseQuoteInOriginal(quote) {
+    if (!quote) return;
+    const marks = el.highlightedOriginal.querySelectorAll('mark');
+    for (const mark of marks) {
+      if (mark.textContent.toLowerCase() === quote.toLowerCase()) {
+        mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        mark.classList.remove('hl-pulse');
+        void mark.offsetWidth;
+        mark.classList.add('hl-pulse');
+        break;
+      }
+    }
   }
 
   function renderHighlightedOriginal() {
@@ -182,14 +286,15 @@
     if (filtered.length === 0) {
       const li = document.createElement('li');
       li.className = 'review-item';
-      li.textContent = 'No requirements in this filter category.';
+      li.textContent = state.lang === 'ta' ? 'இந்தப் பிரிவில் தேவைகள் எதுவும் இல்லை.' : 'No requirements in this filter category.';
       el.reviewList.appendChild(li);
       return;
     }
 
-    filtered.forEach((item) => {
+    filtered.forEach((item, idx) => {
       const li = document.createElement('li');
       li.className = 'review-item';
+      li.style.animationDelay = `${Math.min(idx * 35, 240)}ms`;
 
       const top = document.createElement('div');
       top.className = 'review-item-top';
@@ -199,7 +304,7 @@
 
       const labelBadge = document.createElement('span');
       labelBadge.className = `badge badge-${item.label.toLowerCase()}`;
-      labelBadge.textContent = item.label;
+      labelBadge.textContent = localizedLabel(item.label);
       badges.appendChild(labelBadge);
 
       const catBadge = document.createElement('span');
@@ -210,7 +315,9 @@
       if (item.downgradedFrom) {
         const dg = document.createElement('span');
         dg.className = 'badge badge-review';
-        dg.textContent = `Downgraded from ${item.downgradedFrom}`;
+        dg.textContent = state.lang === 'ta'
+          ? `${item.downgradedFrom} இலிருந்து மாற்றப்பட்டது`
+          : `Downgraded from ${item.downgradedFrom}`;
         badges.appendChild(dg);
       }
 
@@ -225,15 +332,16 @@
       ['Confirmed', 'Unclear', 'Missing'].forEach((optVal) => {
         const opt = document.createElement('option');
         opt.value = optVal;
-        opt.textContent = optVal;
+        opt.textContent = localizedLabel(optVal);
         opt.selected = item.label === optVal;
         statusSelect.appendChild(opt);
       });
       statusSelect.addEventListener('change', () => {
+        state.hasManualEdits = true;
         item.label = statusSelect.value;
         labelBadge.className = `badge badge-${item.label.toLowerCase()}`;
-        labelBadge.textContent = item.label;
-        updateStats();
+        labelBadge.textContent = localizedLabel(item.label);
+        updateStatsAndReadiness();
         renderHighlightedOriginal();
         setWorkflowStep(4);
       });
@@ -244,8 +352,9 @@
       removeBtn.textContent = '✕';
       removeBtn.setAttribute('aria-label', 'Remove requirement');
       removeBtn.addEventListener('click', () => {
+        state.hasManualEdits = true;
         state.items = state.items.filter((x) => x !== item);
-        updateStats();
+        updateStatsAndReadiness();
         renderReviewList();
         renderHighlightedOriginal();
       });
@@ -266,6 +375,7 @@
       pointInput.value = item.point || '';
       pointInput.setAttribute('aria-label', 'Edit requirement statement');
       pointInput.addEventListener('input', () => {
+        state.hasManualEdits = true;
         item.point = pointInput.value;
         setWorkflowStep(4);
       });
@@ -274,7 +384,11 @@
       if (item.quote) {
         const quoteEl = document.createElement('p');
         quoteEl.className = 'review-quote';
-        quoteEl.textContent = `Verbatim quote: "${item.quote}"`;
+        quoteEl.title = state.lang === 'ta' ? 'அசல் உரையில் காண கிளிக் செய்யவும்' : 'Click to highlight in original request';
+        quoteEl.textContent = state.lang === 'ta'
+          ? `நேரடி மேற்கோள்: "${item.quote}"`
+          : `Verbatim quote: "${item.quote}"`;
+        quoteEl.addEventListener('click', () => pulseQuoteInOriginal(item.quote));
         editGrid.appendChild(quoteEl);
       }
 
@@ -284,6 +398,7 @@
       reasonInput.value = item.reason || '';
       reasonInput.setAttribute('aria-label', 'Edit explanation');
       reasonInput.addEventListener('input', () => {
+        state.hasManualEdits = true;
         item.reason = reasonInput.value;
         setWorkflowStep(4);
       });
@@ -294,9 +409,10 @@
         clarInput.type = 'text';
         clarInput.className = 'review-sub-input';
         clarInput.value = item.clarificationNeeded || '';
-        clarInput.placeholder = 'What needs clarification...';
+        clarInput.placeholder = state.lang === 'ta' ? 'தெளிவுபடுத்த வேண்டிய விவரம்...' : 'What needs clarification...';
         clarInput.setAttribute('aria-label', 'Edit clarification needed');
         clarInput.addEventListener('input', () => {
+          state.hasManualEdits = true;
           item.clarificationNeeded = clarInput.value;
           setWorkflowStep(4);
         });
@@ -309,26 +425,28 @@
   }
 
   function syncTbcClass(input) {
-    const isTbc = /^to be confirmed/i.test(input.value.trim());
+    const val = input.value.trim();
+    const isTbc = /^to be confirmed/i.test(val) || val.startsWith('உறுதிப்படுத்தப்பட வேண்டும்');
     input.classList.toggle('is-tbc', isTbc);
   }
 
   function getBriefFieldMap() {
     return [
-      [el.briefOverview, 'projectOverview', 'Project Overview'],
-      [el.briefObjectives, 'objectives', 'Objectives'],
-      [el.briefScope, 'confirmedScope', 'Confirmed Scope'],
-      [el.briefFeatures, 'features', 'Features'],
-      [el.briefConstraints, 'constraints', 'Constraints & Technologies'],
-      [el.briefTimeline, 'timeline', 'Timeline'],
-      [el.briefResponsibilities, 'responsibilities', 'Responsibilities'],
-      [el.briefAcceptance, 'acceptanceCriteria', 'Acceptance Criteria']
+      [el.briefOverview, 'projectOverview', t('fieldOverview', 'Project Overview')],
+      [el.briefObjectives, 'objectives', t('fieldObjectives', 'Objectives')],
+      [el.briefScope, 'confirmedScope', t('fieldScope', 'Confirmed Scope')],
+      [el.briefFeatures, 'features', t('fieldFeatures', 'Features')],
+      [el.briefConstraints, 'constraints', t('fieldConstraints', 'Constraints & Technologies')],
+      [el.briefTimeline, 'timeline', t('fieldTimeline', 'Timeline')],
+      [el.briefResponsibilities, 'responsibilities', t('fieldResponsibilities', 'Responsibilities')],
+      [el.briefAcceptance, 'acceptanceCriteria', t('fieldAcceptance', 'Acceptance Criteria')]
     ];
   }
 
   function renderBriefFields() {
+    const fallbackTbc = t('tbcText', 'To be confirmed');
     for (const [input, key] of getBriefFieldMap()) {
-      input.value = state.brief[key] || 'To be confirmed';
+      input.value = state.brief[key] || fallbackTbc;
       syncTbcClass(input);
     }
   }
@@ -341,7 +459,7 @@
     if (state.checklist.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'muted';
-      empty.textContent = 'No confirmed deliverables yet — add one below or confirm requirements with the client.';
+      empty.textContent = t('emptyChecklist', 'No confirmed deliverables yet — add one below or confirm details with the client.');
       el.checklistList.appendChild(empty);
       return;
     }
@@ -349,12 +467,14 @@
     state.checklist.forEach((item, idx) => {
       const li = document.createElement('li');
       li.className = `checklist-item${item.done ? ' done' : ''}`;
+      li.style.animationDelay = `${Math.min(idx * 45, 300)}ms`;
 
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = Boolean(item.done);
       cb.setAttribute('aria-label', `Mark ${item.text} complete`);
       cb.addEventListener('change', () => {
+        state.hasManualEdits = true;
         state.checklist[idx].done = cb.checked;
         renderChecklist();
         setWorkflowStep(5);
@@ -365,6 +485,7 @@
       txt.value = item.text;
       txt.setAttribute('aria-label', 'Edit checklist item label');
       txt.addEventListener('input', () => {
+        state.hasManualEdits = true;
         state.checklist[idx].text = txt.value;
         setWorkflowStep(4);
       });
@@ -375,6 +496,7 @@
       del.textContent = '✕';
       del.setAttribute('aria-label', 'Remove checklist item');
       del.addEventListener('click', () => {
+        state.hasManualEdits = true;
         state.checklist.splice(idx, 1);
         renderChecklist();
       });
@@ -389,10 +511,10 @@
   function buildClientMessage() {
     const selected = state.questions.filter((q) => q.selected && q.question.trim());
     if (selected.length === 0) {
-      return 'No client questions selected.';
+      return t('noQuestionsSelected', 'No client questions selected.');
     }
     const lines = selected.map((q, idx) => `${idx + 1}. [${q.priority} · ${q.impactArea || 'Scope'}] ${q.question.trim()}`);
-    return `Hi! Before we start, could you please confirm a few quick details so we stay aligned on scope, timeline, and delivery?\n\n${lines.join('\n')}\n\nOnce confirmed, I will share the finalised plan and timeline. Thank you!`;
+    return `${t('msgGreeting')}\n\n${lines.join('\n')}\n\n${t('msgClosing')}`;
   }
 
   function renderQuestions() {
@@ -400,18 +522,20 @@
     if (state.questions.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'muted';
-      empty.textContent = 'No open clarification questions.';
+      empty.textContent = state.lang === 'ta' ? 'நிலுவையில் கேள்விகள் எதுவும் இல்லை.' : 'No open clarification questions.';
       el.questionsList.appendChild(empty);
     } else {
       state.questions.forEach((q, idx) => {
         const li = document.createElement('li');
         li.className = 'question-item';
+        li.style.animationDelay = `${Math.min(idx * 45, 320)}ms`;
 
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.checked = q.selected;
         cb.setAttribute('aria-label', `Include question ${idx + 1}`);
         cb.addEventListener('change', () => {
+          state.hasManualEdits = true;
           state.questions[idx].selected = cb.checked;
           el.clientMessagePreview.textContent = buildClientMessage();
         });
@@ -424,19 +548,19 @@
 
         const prio = document.createElement('span');
         prio.className = `badge prio-${q.priority}`;
-        prio.textContent = `${q.priority} priority`;
+        prio.textContent = `${q.priority}`;
         meta.appendChild(prio);
 
         if (q.impactArea) {
           const impact = document.createElement('span');
           impact.className = 'badge badge-cat';
-          impact.textContent = `Impact: ${q.impactArea}`;
+          impact.textContent = q.impactArea;
           meta.appendChild(impact);
         }
 
         const src = document.createElement('span');
         src.className = 'badge badge-cat';
-        src.textContent = q.quote ? `From "${q.quote}"` : (q.sourceLabel || 'Custom');
+        src.textContent = q.quote ? `"${q.quote}"` : (q.sourceLabel || 'Custom');
         meta.appendChild(src);
 
         const input = document.createElement('input');
@@ -444,6 +568,7 @@
         input.value = q.question;
         input.setAttribute('aria-label', `Edit question ${idx + 1}`);
         input.addEventListener('input', () => {
+          state.hasManualEdits = true;
           state.questions[idx].question = input.value;
           el.clientMessagePreview.textContent = buildClientMessage();
           setWorkflowStep(4);
@@ -459,6 +584,13 @@
     el.clientMessagePreview.textContent = buildClientMessage();
   }
 
+  function triggerPop(node) {
+    if (!node || node.classList.contains('hidden')) return;
+    node.classList.remove('section-pop');
+    void node.offsetWidth;
+    node.classList.add('section-pop');
+  }
+
   function applyActiveView(viewName) {
     state.activeView = viewName;
     document.querySelectorAll('.view-tab').forEach((tab) => {
@@ -472,6 +604,16 @@
     el.sectionBrief.classList.toggle('hidden', !showAll && viewName !== 'brief');
     el.sectionChecklist.classList.toggle('hidden', !showAll && viewName !== 'checklist');
     el.sectionQuestions.classList.toggle('hidden', !showAll && viewName !== 'questions');
+
+    if (el.checklistQuestionsGrid) {
+      el.checklistQuestionsGrid.classList.toggle('hidden', !showAll && viewName !== 'checklist' && viewName !== 'questions');
+      el.checklistQuestionsGrid.classList.toggle('single-col', viewName === 'checklist' || viewName === 'questions');
+    }
+
+    triggerPop(el.sectionReview);
+    triggerPop(el.sectionBrief);
+    triggerPop(el.sectionChecklist);
+    triggerPop(el.sectionQuestions);
   }
 
   function renderAllResults(data) {
@@ -483,15 +625,12 @@
     state.mode = data.mode || 'deterministic';
     state.provider = data.provider || 'rule-engine';
     state.validationLog = data.validationLog || [];
-
-    updateStats();
-    el.statEngine.querySelector('strong').textContent = state.mode === 'llm'
-      ? `LLM (${state.provider}) + Gate`
-      : 'Rule Engine + Gate';
-    el.statEngineDetail.textContent = state.validationLog[0] || 'Quote-checked in Java';
-    el.trustBanner.textContent = `Trust Engine: ${state.validationLog.join(' · ')}`;
+    state.hasManualEdits = false;
 
     el.resultsWorkspace.classList.remove('hidden');
+    triggerPop(el.resultsWorkspace);
+    updateStatsAndReadiness(true);
+    updateEngineBadge();
     renderHighlightedOriginal();
     renderReviewList();
     renderBriefFields();
@@ -499,6 +638,7 @@
     renderQuestions();
     applyActiveView(state.activeView);
     setWorkflowStep(3);
+    el.resultsWorkspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   async function runAnalyze() {
@@ -506,20 +646,20 @@
     el.analyzeStatus.classList.remove('error', 'warning');
 
     if (!text) {
-      el.analyzeStatus.textContent = 'Please paste a project request before clicking Analyse.';
+      el.analyzeStatus.textContent = t('errEmpty', 'Please paste a project request before clicking Analyse.');
       el.analyzeStatus.classList.add('error');
       el.requestInput.focus();
       return;
     }
 
     if (text.length > 5000) {
-      el.analyzeStatus.textContent = 'Project request exceeds the 5000-character limit.';
+      el.analyzeStatus.textContent = t('errTooLong', 'Project request exceeds the 5000-character limit.');
       el.analyzeStatus.classList.add('error');
       return;
     }
 
     el.analyzeBtn.disabled = true;
-    el.analyzeStatus.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Analysing request &amp; verifying quotes...</span>';
+    el.analyzeStatus.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${t('loadingAnalyze', 'Analysing request & verifying verbatim quotes...')}</span>`;
     setWorkflowStep(2);
 
     try {
@@ -532,11 +672,11 @@
       const contentType = res.headers.get('content-type') || '';
       const data = contentType.includes('application/json') ? await res.json() : null;
       if (!res.ok || !data) {
-        throw new Error(data?.error || `Backend error (HTTP ${res.status}). No results were generated.`);
+        throw new Error(data?.error || `HTTP ${res.status}`);
       }
 
       if (data.fallbackReason) {
-        el.analyzeStatus.textContent = `Fallback notice: ${data.fallbackReason}`;
+        el.analyzeStatus.textContent = `${t('fallbackPrefix', 'Fallback notice: ')}${data.fallbackReason}`;
         el.analyzeStatus.classList.add('warning');
       } else {
         el.analyzeStatus.textContent = '';
@@ -545,7 +685,7 @@
       renderAllResults(data);
     } catch (err) {
       el.resultsWorkspace.classList.add('hidden');
-      el.analyzeStatus.textContent = `Analysis failed: ${err.message || 'Unable to reach backend server.'}`;
+      el.analyzeStatus.textContent = `${t('errAnalyzeFailed', 'Analysis failed: ')}${err.message || 'Server unreachable'}`;
       el.analyzeStatus.classList.add('error');
       setWorkflowStep(1);
     } finally {
@@ -564,12 +704,11 @@
       document.execCommand('copy');
       document.body.removeChild(ta);
     }
-    const dict = (window.BRIEFREADY_I18N && window.BRIEFREADY_I18N[state.lang]) || window.BRIEFREADY_I18N?.en || {};
-    showToast(label ? `${label} — ${dict.copied || 'Copied!'}` : (dict.copied || 'Copied to clipboard!'));
+    showToast(label ? `${label} — ${t('copied', 'Copied!')}` : t('copied', 'Copied to clipboard!'));
   }
 
   function formatBriefSection() {
-    const lines = ['# Draft Project Brief (BriefReady)'];
+    const lines = [`# ${t('briefTitle', 'Draft Project Brief')}`];
     for (const [input, , label] of getBriefFieldMap()) {
       lines.push(`${label}: ${input.value}`);
     }
@@ -577,9 +716,9 @@
   }
 
   function formatChecklistSection() {
-    const lines = ['## Deliverables Checklist'];
+    const lines = [`## ${t('checklistTitle', 'Deliverables Checklist')}`];
     if (state.checklist.length === 0) {
-      lines.push('- [ ] To be confirmed');
+      lines.push(`- [ ] ${t('tbcText', 'To be confirmed')}`);
     } else {
       state.checklist.forEach((c) => {
         lines.push(`- [${c.done ? 'x' : ' '}] ${c.text}`);
@@ -589,10 +728,10 @@
   }
 
   function formatReviewSection() {
-    const lines = ['## Requirements Review'];
+    const lines = [`## ${t('reviewTitle', 'Requirements Review')}`];
     state.items.forEach((i) => {
-      const quotePart = i.quote ? ` | Quote: "${i.quote}"` : '';
-      lines.push(`- [${i.label}] (${i.category}) ${i.point}${quotePart} — ${i.reason}`);
+      const quotePart = i.quote ? ` | "${i.quote}"` : '';
+      lines.push(`- [${localizedLabel(i.label)}] (${i.category}) ${i.point}${quotePart} — ${i.reason}`);
     });
     return lines.join('\n');
   }
@@ -620,6 +759,7 @@
     state.brief = {};
     state.checklist = [];
     state.questions = [];
+    state.hasManualEdits = false;
     setWorkflowStep(1);
   });
 
@@ -645,12 +785,15 @@
 
   el.toggleHighlightsBtn.addEventListener('click', () => {
     state.showHighlights = !state.showHighlights;
-    el.toggleHighlightsBtn.textContent = state.showHighlights ? 'Hide Highlights' : 'Show Highlights';
+    el.toggleHighlightsBtn.textContent = state.showHighlights
+      ? t('hideHighlights', 'Hide Highlights')
+      : t('showHighlights', 'Show Highlights');
     renderHighlightedOriginal();
   });
 
   getBriefFieldMap().forEach(([input, key]) => {
     input.addEventListener('input', () => {
+      state.hasManualEdits = true;
       state.brief[key] = input.value;
       syncTbcClass(input);
       setWorkflowStep(4);
@@ -661,6 +804,7 @@
     e.preventDefault();
     const val = el.newChecklistInput.value.trim();
     if (!val) return;
+    state.hasManualEdits = true;
     state.checklist.push({ id: `chk-${Date.now()}`, text: val, quote: '', category: 'Deliverable', done: false });
     el.newChecklistInput.value = '';
     renderChecklist();
@@ -671,6 +815,7 @@
     e.preventDefault();
     const val = el.newQuestionInput.value.trim();
     if (!val) return;
+    state.hasManualEdits = true;
     state.questions.push({
       id: `q-${Date.now()}`,
       priority: 'Medium',
@@ -685,45 +830,55 @@
     setWorkflowStep(6);
   });
 
-  el.copyOriginalBtn.addEventListener('click', () => copyText(state.originalText, 'Original Request'));
-  el.copyReviewBtn.addEventListener('click', () => copyText(formatReviewSection(), 'Requirements Review'));
+  el.copyOriginalBtn.addEventListener('click', () => copyText(state.originalText, t('originalTitle')));
+  el.copyReviewBtn.addEventListener('click', () => copyText(formatReviewSection(), t('reviewTitle')));
   el.copyBriefBtn.addEventListener('click', () => {
-    copyText(formatBriefSection(), 'Draft Brief');
+    copyText(formatBriefSection(), t('briefTitle'));
     setWorkflowStep(5);
   });
   el.copyChecklistBtn.addEventListener('click', () => {
-    copyText(formatChecklistSection(), 'Deliverables Checklist');
+    copyText(formatChecklistSection(), t('checklistTitle'));
     setWorkflowStep(5);
   });
   el.copyQuestionsBtn.addEventListener('click', () => {
-    copyText(buildClientMessage(), 'Client Questions');
+    copyText(buildClientMessage(), t('questionsTitle'));
     setWorkflowStep(6);
   });
   el.copyEntireBtn.addEventListener('click', () => {
     const full = [
-      '# BriefReady — Complete Project Brief',
+      '# BriefReady',
       '',
-      '## Original Request',
+      `## ${t('originalTitle')}`,
       state.originalText,
       '',
       formatBriefSection(),
       '',
       formatChecklistSection(),
       '',
-      '## Client Clarification Message',
+      `## ${t('questionsTitle')}`,
       buildClientMessage()
     ].join('\n');
-    copyText(full, 'Entire Brief');
+    copyText(full, t('copyEntireBtn'));
     setWorkflowStep(6);
   });
 
-  // Assistant Drawer (/api/chat)
+  // Attractive Bottom-Left Assistant Chat Drawer
   function appendChatMessage(role, text) {
     const div = document.createElement('div');
     div.className = `chat-msg ${role === 'user' ? 'chat-user' : 'chat-bot'}`;
     div.textContent = text;
     el.chatMessages.appendChild(div);
     el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+    return div;
+  }
+
+  function appendTypingIndicator() {
+    const div = document.createElement('div');
+    div.className = 'chat-msg chat-bot typing-indicator';
+    div.innerHTML = '<span></span><span></span><span></span>';
+    el.chatMessages.appendChild(div);
+    el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+    return div;
   }
 
   async function sendChatMessage(rawText) {
@@ -731,14 +886,16 @@
     if (!message) return;
     appendChatMessage('user', message);
     el.chatInput.value = '';
+    const typingEl = appendTypingIndicator();
 
     try {
+      const preferredLang = el.chatLangSelect.value || 'en';
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message,
-          targetLanguage: el.chatLangSelect.value,
+          targetLanguage: preferredLang,
           context: {
             originalText: state.originalText,
             items: state.items,
@@ -748,9 +905,11 @@
         })
       });
       const data = await res.json();
+      typingEl.remove();
       if (!res.ok) throw new Error(data.error || 'Assistant error');
       appendChatMessage('bot', data.reply);
     } catch (err) {
+      typingEl.remove();
       appendChatMessage('bot', `Error: ${err.message}`);
     }
   }
@@ -768,7 +927,10 @@
   el.closeChatBtn.addEventListener('click', () => toggleChat(false));
 
   document.querySelectorAll('.chat-quick-btn').forEach((btn) => {
-    btn.addEventListener('click', () => sendChatMessage(btn.dataset.prompt));
+    btn.addEventListener('click', () => {
+      const promptText = btn.dataset.promptKey ? t(btn.dataset.promptKey, btn.textContent) : btn.textContent;
+      sendChatMessage(promptText);
+    });
   });
 
   el.chatForm.addEventListener('submit', (e) => {
@@ -776,7 +938,6 @@
     sendChatMessage(el.chatInput.value);
   });
 
-  // Auto-load sample if navigated via /workspace?sample=1
   const params = new URLSearchParams(window.location.search);
   if (params.get('sample') === '1') {
     el.requestInput.value = DEFAULT_EXAMPLES[0];

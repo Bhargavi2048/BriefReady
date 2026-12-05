@@ -91,6 +91,9 @@ public class LocalizationService {
         if ("ta".equalsIgnoreCase(lang) || "tamil".equalsIgnoreCase(lang)) {
             return "ta";
         }
+        if ("tanglish".equalsIgnoreCase(lang)) {
+            return "tanglish";
+        }
         return "en";
     }
 
@@ -151,6 +154,14 @@ public class LocalizationService {
                 sb.append(i + 1).append(". [").append(q.getPriority()).append("] ").append(translated).append("\n");
             }
             sb.append("\nஇவற்றை உறுதிப்படுத்தியவுடன் தெளிவான திட்டம் மற்றும் காலஅட்டவணையைப் பகிர்கிறேன். நன்றி!");
+        } else if ("tanglish".equals(lang)) {
+            sb.append("Vanakkam! Work start panrathukku munnadi, scope & timeline clear-a irukka keezha ulla details confirm pannalama?\n\n");
+            for (int i = 0; i < questions.size(); i++) {
+                ClientQuestion q = questions.get(i);
+                String translated = translateQuestionTextToTanglish(q.getQuestion());
+                sb.append(i + 1).append(". [").append(q.getPriority()).append("] ").append(translated).append("\n");
+            }
+            sb.append("\nIdha confirm pannathum final plan and timeline share panren. Nandri!");
         } else {
             sb.append("Hi! Before we start, could you confirm a few quick details so we are aligned on scope, timeline, and delivery?\n\n");
             for (int i = 0; i < questions.size(); i++) {
@@ -160,6 +171,53 @@ public class LocalizationService {
             sb.append("\nOnce confirmed, I will share the finalised plan and timeline. Thank you!");
         }
         return sb.toString().trim();
+    }
+
+    public String translateQuestionTextToTanglish(String englishQuestion) {
+        if (englishQuestion == null || englishQuestion.isBlank()) {
+            return "";
+        }
+        String lower = englishQuestion.toLowerCase(Locale.ROOT);
+        if (lower.contains("page") || lower.contains("screen")) {
+            return "Ungalukku total-a ethanai pages alladhu screens venum (e.g., Home, About, Services, Contact)?";
+        }
+        if (lower.contains("must-have features") || lower.contains("actions users")) {
+            return "Website-la users panna vendiya mukkiyamana features enna enna?";
+        }
+        if (lower.contains("main goal") || lower.contains("objective")) {
+            return "Indha project-oda main business goal alladhu objective enna?";
+        }
+        if (lower.contains("target audience")) {
+            return "Indha website / app-a use panna pora target audience yaar?";
+        }
+        if (lower.contains("text copy") || lower.contains("content") || lower.contains("logo")) {
+            return "Text content, photos, logo ellam neenga koduppeengala, illai naanga create pannanuma?";
+        }
+        if (lower.contains("target deadline") || lower.contains("launch date") || lower.contains("quickly") || lower.contains("asap") || lower.contains("soon") || lower.contains("fast")) {
+            return "Endha exact date-kulla project mudichu live aaganum?";
+        }
+        if (lower.contains("domain") || lower.contains("hosting")) {
+            return "Ungakitta already domain and hosting irukka, illai naanga setup pannalama?";
+        }
+        if (lower.contains("budget") || lower.contains("affordable") || lower.contains("cheap")) {
+            return "Indha project-kku unga target budget range enna?";
+        }
+        if (lower.contains("revision")) {
+            return "Ethanai design / feedback revision rounds venum nu expect panreenga?";
+        }
+        if (lower.contains("sign-off") || lower.contains("acceptance")) {
+            return "Final approval-kku enna acceptance checks or browser requirements pass aaganum?";
+        }
+        if (lower.contains("definition of done") || lower.contains("handover")) {
+            return "Handover-la enna enna venum (live deploy, source code, admin guide)?";
+        }
+        if (lower.contains("modern") || lower.contains("clean") || lower.contains("nice") || lower.contains("sleek") || lower.contains("professional")) {
+            return "Neenga expect panra design style-kku 2-3 reference websites share panna mudiyuma?";
+        }
+        if (lower.contains("simple") || lower.contains("basic") || lower.contains("minimal")) {
+            return "First version-la kandippa irukka vendiya pages & features enna?";
+        }
+        return englishQuestion;
     }
 
     public String translateQuestionTextToTamil(String englishQuestion) {
