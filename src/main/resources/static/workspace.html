@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workspace — BriefReady</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <div class="brand-mark" aria-hidden="true">BR</div>
+        <div>
+          <span class="brand-name">BriefReady</span>
+          <p class="brand-tagline" data-i18n="tagline">Turn a vague project request into a clear, editable brief — without guessing.</p>
+        </div>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/" class="nav-link" data-i18n="navHome">Home</a>
+        <a href="/workspace" class="nav-link active" data-i18n="navWorkspace">Workspace</a>
+        <a href="/how-it-works" class="nav-link" data-i18n="navHowItWorks">Trust &amp; Architecture</a>
+      </nav>
+      <div class="topbar-actions">
+        <span class="privacy-pill"><span class="live-dot" aria-hidden="true"></span><span data-i18n="privacyBadge">In-memory only · Quote-verified</span></span>
+        <div class="lang-switch" role="group" aria-label="UI Language">
+          <button type="button" class="lang-btn active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="ta">தமிழ்</button>
+        </div>
+        <button type="button" id="toggleChatBtn" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="chatDrawer">
+          <span aria-hidden="true">💬</span>
+          <span data-i18n="chatToggle">Assistant</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="workflow-bar" aria-label="BriefReady Workflow">
+    <ol class="workflow-steps">
+      <li class="wf-step active" data-step="1" data-i18n="step1">1. Paste</li>
+      <li class="wf-step" data-step="2" data-i18n="step2">2. Analyse</li>
+      <li class="wf-step" data-step="3" data-i18n="step3">3. Review</li>
+      <li class="wf-step" data-step="4" data-i18n="step4">4. Edit</li>
+      <li class="wf-step" data-step="5" data-i18n="step5">5. Brief</li>
+      <li class="wf-step" data-step="6" data-i18n="step6">6. Copy &amp; Send</li>
+    </ol>
+  </nav>
+
+  <main class="container">
+    <!-- View 2: Request Input Screen -->
+    <section class="card reveal" aria-labelledby="paste-heading">
+      <div class="card-header">
+        <div>
+          <h1 id="paste-heading" data-i18n="pasteTitle">Paste Client Project Request</h1>
+          <p class="muted" data-i18n="pasteHint">Paste any informal WhatsApp message, chat note, or email. Every confirmed point requires a verbatim quote.</p>
+        </div>
+        <span id="charCounter" class="char-counter" aria-live="polite">0 / 5000</span>
+      </div>
+
+      <div class="samples-row">
+        <span class="samples-label" data-i18n="samplesLabel">Try an example:</span>
+        <button type="button" class="chip sample-btn" data-sample="Build a modern website quickly.">Build a modern website quickly.</button>
+        <button type="button" class="chip sample-btn" data-sample="Create a website with 5 pages, login, dashboard and contact form. The client will provide the content. Deliver by December 20.">5 pages + login + Dec 20</button>
+        <button type="button" class="chip sample-btn" data-sample="Develop a simple e-commerce website with product listing, cart and payment integration.">Simple e-commerce store</button>
+        <button type="button" class="chip sample-btn" data-sample="Create a portfolio website with 3 pages using React. Include an about section and project gallery.">3-page React portfolio</button>
+      </div>
+
+      <label for="requestInput" class="sr-only">Client project request</label>
+      <textarea
+        id="requestInput"
+        rows="5"
+        maxlength="5000"
+        placeholder="Paste client request here — e.g. Build a modern website quickly with a login page and dashboard."
+      ></textarea>
+
+      <div class="intake-actions">
+        <div class="status-msg" id="analyzeStatus" role="status" aria-live="polite"></div>
+        <div class="btn-group">
+          <button type="button" id="exampleBtn" class="btn btn-accent-soft">Insert Example</button>
+          <button type="button" id="clearBtn" class="btn btn-ghost" data-i18n="clearBtn">Clear &amp; New Request</button>
+          <button type="button" id="analyzeBtn" class="btn btn-primary" data-i18n="analyzeBtn">Analyse Request</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Views 3-6: Analysis Results, Editable Brief, Deliverables Checklist & Client Questions -->
+    <div id="resultsWorkspace" class="results-workspace hidden">
+      <div class="workspace-toolbar reveal">
+        <div class="view-tabs" role="tablist" aria-label="Workspace sections">
+          <button type="button" class="view-tab active" data-view="all" role="tab" aria-selected="true">All Sections</button>
+          <button type="button" class="view-tab" data-view="review" role="tab" aria-selected="false">Requirements Review</button>
+          <button type="button" class="view-tab" data-view="brief" role="tab" aria-selected="false">Draft Brief</button>
+          <button type="button" class="view-tab" data-view="checklist" role="tab" aria-selected="false">Checklist</button>
+          <button type="button" class="view-tab" data-view="questions" role="tab" aria-selected="false">Client Questions</button>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="copyEntireBtn" class="btn btn-primary btn-sm" data-i18n="copyEntireBtn">Copy Entire Brief</button>
+        </div>
+      </div>
+
+      <section class="stats-strip reveal" aria-label="Analysis Summary">
+        <div class="stat-pill stat-confirmed">
+          <strong id="statConfirmed">0</strong>
+          <span>Confirmed</span>
+        </div>
+        <div class="stat-pill stat-unclear">
+          <strong id="statUnclear">0</strong>
+          <span>Unclear</span>
+        </div>
+        <div class="stat-pill stat-missing">
+          <strong id="statMissing">0</strong>
+          <span>Missing</span>
+        </div>
+        <div class="stat-pill stat-engine" id="statEngine">
+          <strong>Rule + Gate</strong>
+          <span id="statEngineDetail">Quote-checked in Java</span>
+        </div>
+      </section>
+
+      <div id="trustBanner" class="trust-banner reveal"></div>
+
+      <!-- Side-by-side Section A (Original) & Section B (Requirements Review) -->
+      <section id="sectionReview" class="split-grid reveal" aria-label="Original Request and Requirements Review">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="originalTitle">A. Original Request</h2>
+              <p class="muted">Exact submitted wording with verified quotes highlighted.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="toggleHighlightsBtn" class="btn btn-secondary btn-sm">Hide Highlights</button>
+              <button type="button" id="copyOriginalBtn" class="btn btn-secondary btn-sm" data-i18n="copyOriginalBtn">Copy Original</button>
+            </div>
+          </div>
+          <div id="highlightedOriginal" class="highlighted-original"></div>
+          <div class="legend">
+            <span class="legend-item"><mark class="hl-confirmed">Confirmed quote</mark></span>
+            <span class="legend-item"><mark class="hl-unclear">Unclear phrase</mark></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="reviewTitle">B. Requirements Review</h2>
+              <p class="muted">Click any field to edit requirements or update status.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="copyReviewBtn" class="btn btn-secondary btn-sm" data-i18n="copyReviewBtn">Copy Review</button>
+            </div>
+          </div>
+          <div class="filter-pills" style="margin-bottom: 0.75rem;" role="group" aria-label="Filter items by label">
+            <button type="button" class="filter-btn active" data-filter="All" data-i18n="filterAll">All</button>
+            <button type="button" class="filter-btn" data-filter="Confirmed" data-i18n="filterConfirmed">Confirmed</button>
+            <button type="button" class="filter-btn" data-filter="Unclear" data-i18n="filterUnclear">Unclear</button>
+            <button type="button" class="filter-btn" data-filter="Missing" data-i18n="filterMissing">Missing</button>
+          </div>
+          <ul id="reviewList" class="review-list"></ul>
+        </div>
+      </section>
+
+      <!-- Section C: Editable Draft Project Brief -->
+      <section id="sectionBrief" class="card reveal" aria-label="Draft Project Brief">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="briefTitle">C. Draft Project Brief</h2>
+            <p class="muted" data-i18n="briefSubtitle">Generated strictly from Confirmed details. Unresolved items stay marked "To be confirmed".</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="copyBriefBtn" class="btn btn-secondary btn-sm" data-i18n="copyBriefBtn">Copy Brief Section</button>
+          </div>
+        </div>
+
+        <div class="brief-grid-2">
+          <div class="field-group">
+            <label for="briefOverview">Project Overview</label>
+            <textarea id="briefOverview" rows="2" class="brief-input"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="briefObjectives">Objectives</label>
+            <textarea id="briefObjectives" rows="2" class="brief-input"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="briefScope">Confirmed Scope</label>
+            <textarea id="briefScope" rows="2" class="brief-input"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="briefFeatures">Features</label>
+            <textarea id="briefFeatures" rows="2" class="brief-input"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="briefConstraints">Constraints &amp; Technologies</label>
+            <textarea id="briefConstraints" rows="2" class="brief-input"></textarea>
+          </div>
+          <div class="field-group">
+            <label for="briefTimeline">Timeline</label>
+            <input id="briefTimeline" type="text" class="brief-input">
+          </div>
+          <div class="field-group">
+            <label for="briefResponsibilities">Responsibilities</label>
+            <input id="briefResponsibilities" type="text" class="brief-input">
+          </div>
+          <div class="field-group">
+            <label for="briefAcceptance">Acceptance Criteria</label>
+            <input id="briefAcceptance" type="text" class="brief-input">
+          </div>
+        </div>
+      </section>
+
+      <!-- Section D (Checklist) & Section E (Client Questions) -->
+      <section class="split-grid reveal" aria-label="Deliverables Checklist and Client Questions">
+        <div id="sectionChecklist" class="card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="checklistTitle">D. Deliverables Checklist</h2>
+              <p class="muted" data-i18n="checklistSubtitle">Built from confirmed deliverables only. Edit labels or check off progress.</p>
+            </div>
+            <div class="header-actions">
+              <span id="checklistProgress" class="checklist-progress">0 / 0</span>
+              <button type="button" id="copyChecklistBtn" class="btn btn-secondary btn-sm" data-i18n="copyChecklistBtn">Copy Checklist</button>
+            </div>
+          </div>
+
+          <ul id="checklistList" class="checklist-list"></ul>
+
+          <form id="addChecklistForm" class="add-inline-form">
+            <label for="newChecklistInput" class="sr-only">Add confirmed deliverable</label>
+            <input id="newChecklistInput" type="text" placeholder="Add confirmed deliverable..." data-i18n-placeholder="addChecklistPlaceholder">
+            <button type="submit" class="btn btn-secondary btn-sm" data-i18n="addChecklistBtn">Add Item</button>
+          </form>
+        </div>
+
+        <div id="sectionQuestions" class="card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="questionsTitle">E. Questions for the Client</h2>
+              <p class="muted" data-i18n="questionsSubtitle">Prioritised by impact on scope, cost, timeline, and delivery. Edit before copying.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="copyQuestionsBtn" class="btn btn-primary btn-sm" data-i18n="copyQuestionsBtn">Copy Questions</button>
+            </div>
+          </div>
+
+          <ul id="questionsList" class="questions-list"></ul>
+
+          <form id="addQuestionForm" class="add-inline-form">
+            <label for="newQuestionInput" class="sr-only">Add custom client question</label>
+            <input id="newQuestionInput" type="text" placeholder="Add custom client question..." data-i18n-placeholder="addQuestionPlaceholder">
+            <button type="submit" class="btn btn-secondary btn-sm" data-i18n="addQuestionBtn">Add Question</button>
+          </form>
+
+          <div class="message-preview-box">
+            <div class="preview-header">
+              <span>Ready-to-send client message preview</span>
+            </div>
+            <pre id="clientMessagePreview" class="client-message-preview"></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <aside id="chatDrawer" class="chat-drawer hidden" aria-label="BriefReady Scoping Assistant">
+    <div class="chat-header">
+      <div>
+        <h2 data-i18n="chatTitle">BriefReady Scoping Assistant</h2>
+        <p class="muted" data-i18n="chatSubtitle">Grounded strictly in your current brief. Never invents requirements.</p>
+      </div>
+      <div class="chat-header-controls">
+        <select id="chatLangSelect" aria-label="Assistant reply language">
+          <option value="auto">Auto-detect</option>
+          <option value="en">English</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+        </select>
+        <button type="button" id="closeChatBtn" class="btn btn-ghost btn-sm" aria-label="Close assistant">✕</button>
+      </div>
+    </div>
+
+    <div class="chat-quick-actions">
+      <button type="button" class="chip chat-quick-btn" data-prompt="Why is this unclear?">Why is this unclear?</button>
+      <button type="button" class="chip chat-quick-btn" data-prompt="What is missing?">What is missing?</button>
+      <button type="button" class="chip chat-quick-btn" data-prompt="Translate questions to Tamil">Questions in Tamil</button>
+    </div>
+
+    <div id="chatMessages" class="chat-messages" aria-live="polite">
+      <div class="chat-msg chat-bot">
+        Hi! Paste and analyse a project request, then ask me why an item is flagged Unclear, what is Missing, or ask me to translate the client questions into Tamil.
+      </div>
+    </div>
+
+    <form id="chatForm" class="chat-form">
+      <label for="chatInput" class="sr-only">Message assistant</label>
+      <input id="chatInput" type="text" maxlength="1500" placeholder="Ask why something is unclear..." data-i18n-placeholder="chatPlaceholder">
+      <button type="submit" class="btn btn-primary btn-sm" data-i18n="chatSend">Send</button>
+    </form>
+  </aside>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    BriefReady · Team Neural Nexus · CodeAstra India 2026 · Evidence-Gated Project Brief Review
+  </footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

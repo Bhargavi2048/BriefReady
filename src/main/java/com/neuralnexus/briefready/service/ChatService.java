@@ -1,0 +1,115 @@
+package com.neuralnexus.briefready.service;
+
+import com.neuralnexus.briefready.dto.ChatRequest;
+import com.neuralnexus.briefready.dto.ChatResponse;
+import com.neuralnexus.briefready.dto.ClientQuestion;
+import com.neuralnexus.briefready.dto.RequirementItem;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+/**
+ * Grounded assistant for /api/chat.
+ * Answers questions strictly from the current brief/review without introducing unsupported requirements.
+ */
+@Service
+public class ChatService {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
+
+    private final LlmClientService llmClientService;
+    private final LocalizationService localizationService;
+
+    public ChatService(LlmClientService llmClientService, LocalizationService localizationService) {
+        this.llmClientService = llmClientService;
+        this.localizationService = localizationService;
+    }
+
+    public ChatResponse reply(ChatRequest request) {
+        String message = request.getMessage().trim();
+        String lang = (request.getTargetLanguage() != null && !"auto".equalsIgnoreCase(request.getTargetLanguage()))
+                ? localizationService.normalizeLanguage(request.getTargetLanguage())
+                : localizationService.detectLanguage(message);
+
+        String fallbackReason = null;
+        if (llmClientService.isEnabled()) {
+            try {
+                String llmReply = llmClientService.chatGrounded(message, lang, request.getContext());
+                if (llmReply != null && !llmReply.isBlank()) {
+                    return new ChatResponse(llmReply, lang, "llm", null);
+                }
+            } catch (Exception ex) {
+                fallbackReason = "LLM chat fallback: " + ex.getMessage();
+                log.warn("BriefReady LLM chat fallback activated: {}", ex.getMessage());
+            }
+        }
+
+        String deterministicReply = buildGroundedFallbackReply(message, lang, request.getContext());
+        return new ChatResponse(deterministicReply, lang, "deterministic", fallbackReason);
+    }
+
+    private String buildGroundedFallbackReply(String message, String lang, ChatRequest.ChatContext context) {
+        List<RequirementItem> items = context != null && context.getItems() != null ? context.getItems() : List.of();
+        List<ClientQuestion> questions = context != null && context.getQuestions() != null ? context.getQuestions() : List.of();
+        String lower = message.toLowerCase(Locale.ROOT);
+
+        List<RequirementItem> confirmed = items.stream().filter(i -> "Confirmed".equals(i.getLabel())).toList();
+        List<RequirementItem> unclear = items.stream().filter(i -> "Unclear".equals(i.getLabel())).toList();
+        List<RequirementItem> missing = items.stream().filter(i -> "Missing".equals(i.getLabel())).toList();
+
+        if (lower.contains("translate") || lower.contains("tamil") || lower.contains("தமிழ்") || lower.contains("questions") || lower.contains("client message")) {
+            String targetLang = (lower.contains("tamil") || lower.contains("தமிழ்")) ? "ta" : lang;
+            return localizationService.formatQuestionsMessage(questions, targetLang);
+        }
+
+        if (lower.contains("why") || lower.contains("unclear") || lower.contains("vague") || lower.contains("ஏன்")) {
+            if (unclear.isEmpty()) {
+                return "ta".equals(lang)
+                        ? "தற்போதைய பகுப்பாய்வில் தெளிவற்ற (Unclear) சொற்கள் எதுவும் இல்லை."
+                        : "There are no vague terms flagged as Unclear in the current analysis.";
+            }
+            String details = unclear.stream()
+                    .map(u -> "• \"" + u.getQuote() + "\" — " + u.getReason())
+                    .collect(Collectors.joining("\n"));
+            return "ta".equals(lang)
+                    ? "இந்த அசல் சொற்களுக்குப் பல பொருள்கள் இருக்கலாம் என்பதால் இவை Unclear எனக் குறிக்கப்பட்டுள்ளன:\n" + details
+                    : "These exact phrases are flagged Unclear because they leave room for different interpretations:\n" + details;
+        }
+
+        if (lower.contains("missing") || lower.contains("gap") || lower.contains("to be confirmed") || lower.contains("விடுபட்ட")) {
+            if (missing.isEmpty()) {
+                return "ta".equals(lang)
+                        ? "தற்போது விடுபட்ட முடிவுகள் எதுவும் இல்லை."
+                        : "No missing decisions are currently flagged.";
+            }
+            String details = missing.stream()
+                    .map(m -> "• " + m.getPoint() + " (" + m.getPriority() + " priority)")
+                    .collect(Collectors.joining("\n"));
+            return "ta".equals(lang)
+                    ? "கோரிக்கையில் இல்லாத முக்கிய முடிவுகள் (To be confirmed):\n" + details
+                    : "These important decisions are not specified in the request and remain \"To be confirmed\":\n" + details;
+        }
+
+        String confirmedList = confirmed.isEmpty() ? "None yet" : confirmed.stream().map(c -> "\"" + c.getQuote() + "\"").collect(Collectors.joining(", "));
+        String unclearList = unclear.isEmpty() ? "None" : unclear.stream().map(u -> "\"" + u.getQuote() + "\"").collect(Collectors.joining(", "));
+        String missingList = missing.isEmpty() ? "None" : missing.stream().limit(4).map(RequirementItem::getPoint).collect(Collectors.joining(", "));
+
+        if ("ta".equals(lang)) {
+            return "தற்போதைய சுருக்கத்தின் சான்று-அடிப்படையிலான நிலை:\n"
+                    + "• உறுதி (Confirmed " + confirmed.size() + "): " + confirmedList + "\n"
+                    + "• தெளிவற்றது (Unclear " + unclear.size() + "): " + unclearList + "\n"
+                    + "• விடுபட்டது (Missing " + missing.size() + "): " + missingList + "\n\n"
+                    + "நீங்கள் கேட்கலாம்: \"Why is this unclear?\", \"What is missing?\", அல்லது \"Translate questions to Tamil\".";
+        }
+
+        return "Here is what is strictly grounded in your current brief:\n"
+                + "• Confirmed (" + confirmed.size() + "): " + confirmedList + "\n"
+                + "• Unclear (" + unclear.size() + "): " + unclearList + "\n"
+                + "• Missing (" + missing.size() + "): " + missingList + "\n\n"
+                + "Try asking: \"Why is this unclear?\", \"What is missing?\", or \"Translate questions to Tamil\".";
+    }
+}

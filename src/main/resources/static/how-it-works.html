@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trust &amp; Architecture — BriefReady</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <div class="brand-mark" aria-hidden="true">BR</div>
+        <div>
+          <span class="brand-name">BriefReady</span>
+          <p class="brand-tagline" data-i18n="tagline">Turn a vague project request into a clear, editable brief — without guessing.</p>
+        </div>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/" class="nav-link" data-i18n="navHome">Home</a>
+        <a href="/workspace" class="nav-link" data-i18n="navWorkspace">Workspace</a>
+        <a href="/how-it-works" class="nav-link active" data-i18n="navHowItWorks">Trust &amp; Architecture</a>
+      </nav>
+      <div class="topbar-actions">
+        <span class="privacy-pill"><span class="live-dot" aria-hidden="true"></span><span data-i18n="privacyBadge">In-memory only · Quote-verified</span></span>
+        <div class="lang-switch" role="group" aria-label="UI Language">
+          <button type="button" class="lang-btn active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="ta">தமிழ்</button>
+        </div>
+        <a href="/workspace" class="btn btn-primary btn-sm">Open Workspace →</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card reveal">
+      <span class="eyebrow">Strict Trust &amp; Validation Engine</span>
+      <h1 style="margin: 0 0 0.5rem;">How BriefReady Prevents Invented Facts</h1>
+      <p class="muted" style="font-size: 1rem;">
+        Generic AI assistants guess missing details to make a brief look complete. BriefReady enforces a Java-based validation layer on every response so assumptions never appear as confirmed requirements.
+      </p>
+    </section>
+
+    <section class="features-grid-3 reveal">
+      <article class="card">
+        <h2 style="margin-top: 0; font-size: 1.05rem;">1. Verbatim Quote Check</h2>
+        <p class="muted">Every Confirmed and Unclear item must cite an exact substring present in the original pasted request, verified in <code>ValidationEngineService.java</code>.</p>
+      </article>
+      <article class="card">
+        <h2 style="margin-top: 0; font-size: 1.05rem;">2. Automatic Downgrade</h2>
+        <p class="muted">If a quote cannot be matched in the request, the item is downgraded to <strong>Missing</strong> and flagged for review—never presented as Confirmed.</p>
+      </article>
+      <article class="card">
+        <h2 style="margin-top: 0; font-size: 1.05rem;">3. Confirmed-Only Outputs</h2>
+        <p class="muted">Both the Draft Project Brief and Deliverables Checklist read exclusively from Confirmed items. Unresolved fields stay explicitly marked <em>To be confirmed</em>.</p>
+      </article>
+    </section>
+
+    <section class="split-grid reveal">
+      <article class="card">
+        <h2 style="margin-top: 0;">Architecture &amp; Responsible Design</h2>
+        <ul>
+          <li><strong>Backend:</strong> Java 17 + Spring Boot REST APIs (<code>POST /api/analyze</code>, <code>POST /api/chat</code>, <code>GET /api/health</code>).</li>
+          <li><strong>Configurable LLM + Deterministic Fallback:</strong> Uses environment variables (<code>LLM_PROVIDER</code>, <code>LLM_API_KEY</code>, <code>LLM_MODEL</code>) with automatic rule/regex fallback if unavailable.</li>
+          <li><strong>Zero Persistence:</strong> Client requests are processed strictly in memory—no database, no user tracking, and no API keys in frontend code.</li>
+          <li><strong>Human Control:</strong> Every requirement, brief field, checklist item, and client question is editable before copying.</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h2 style="margin-top: 0;">Round 3 Roadmap</h2>
+        <ol>
+          <li><strong>Multilingual AI Client Assistant:</strong> Clarify requirements in multiple languages with user-approved updates reflected directly in the brief.</li>
+          <li><strong>Version History &amp; Change Tracking:</strong> Save multiple brief snapshots, compare diffs, and track newly confirmed requirements.</li>
+          <li><strong>PDF/Word Export &amp; Client Sharing:</strong> Export formatted briefs and shareable review links for clients to answer unresolved questions.</li>
+        </ol>
+        <div style="margin-top: 1rem;">
+          <a href="/workspace" class="btn btn-primary">Launch Workspace →</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    BriefReady · Team Neural Nexus · CodeAstra India 2026
+  </footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
