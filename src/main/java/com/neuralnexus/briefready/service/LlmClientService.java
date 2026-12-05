@@ -130,8 +130,34 @@ public class LlmClientService {
         String encodedKey = URLEncoder.encode(properties.getApiKey(), StandardCharsets.UTF_8);
         String url = base + "/models/" + encodedModel + ":generateContent?key=" + encodedKey;
 
+        Map<String, Object> responseSchema = Map.of(
+                "type", "OBJECT",
+                "properties", Map.of(
+                        "items", Map.of(
+                                "type", "ARRAY",
+                                "items", Map.of(
+                                        "type", "OBJECT",
+                                        "properties", Map.ofEntries(
+                                                Map.entry("category", Map.of("type", "STRING")),
+                                                Map.entry("label", Map.of("type", "STRING")),
+                                                Map.entry("point", Map.of("type", "STRING")),
+                                                Map.entry("quote", Map.of("type", "STRING")),
+                                                Map.entry("reason", Map.of("type", "STRING")),
+                                                Map.entry("clarificationNeeded", Map.of("type", "STRING")),
+                                                Map.entry("question", Map.of("type", "STRING")),
+                                                Map.entry("priority", Map.of("type", "STRING")),
+                                                Map.entry("impactArea", Map.of("type", "STRING")),
+                                                Map.entry("missingKey", Map.of("type", "STRING"))
+                                        ),
+                                        "required", List.of("category", "label", "point", "quote", "reason", "priority")
+                                )
+                        )
+                ),
+                "required", List.of("items")
+        );
+
         Map<String, Object> generationConfig = jsonMode
-                ? Map.of("temperature", 0.15, "responseMimeType", "application/json")
+                ? Map.of("temperature", 0.1, "responseMimeType", "application/json", "responseSchema", responseSchema)
                 : Map.of("temperature", 0.25);
 
         Map<String, Object> payload = Map.of(
@@ -148,6 +174,10 @@ public class LlmClientService {
                 .build();
 
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() == 503 || response.statusCode() == 429) {
+            Thread.sleep(450);
+            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             String detail = extractErrorDetail(response.body());
             throw new IllegalStateException("Gemini API returned HTTP " + response.statusCode() + detail);
