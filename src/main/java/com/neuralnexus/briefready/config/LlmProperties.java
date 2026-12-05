@@ -16,7 +16,7 @@ public class LlmProperties {
     }
 
     public void setProvider(String provider) {
-        this.provider = provider;
+        this.provider = cleanValue(provider);
     }
 
     public String getApiKey() {
@@ -24,7 +24,7 @@ public class LlmProperties {
     }
 
     public void setApiKey(String apiKey) {
-        this.apiKey = apiKey;
+        this.apiKey = cleanValue(apiKey);
     }
 
     public String getModel() {
@@ -32,7 +32,7 @@ public class LlmProperties {
     }
 
     public void setModel(String model) {
-        this.model = model;
+        this.model = cleanValue(model);
     }
 
     public String getBaseUrl() {
@@ -40,7 +40,16 @@ public class LlmProperties {
     }
 
     public void setBaseUrl(String baseUrl) {
-        this.baseUrl = baseUrl;
+        this.baseUrl = cleanValue(baseUrl);
+    }
+
+    private static String cleanValue(String raw) {
+        if (raw == null) return "";
+        String v = raw.trim();
+        if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
+            v = v.substring(1, v.length() - 1).trim();
+        }
+        return v;
     }
 
     public int getTimeoutSeconds() {

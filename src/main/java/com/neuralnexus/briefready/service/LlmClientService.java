@@ -149,7 +149,8 @@ public class LlmClientService {
 
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException("Gemini API returned HTTP " + response.statusCode());
+            String detail = extractErrorDetail(response.body());
+            throw new IllegalStateException("Gemini API returned HTTP " + response.statusCode() + detail);
         }
 
         JsonNode root = objectMapper.readTree(response.body());
@@ -204,7 +205,8 @@ public class LlmClientService {
 
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException("LLM API returned HTTP " + response.statusCode());
+            String detail = extractErrorDetail(response.body());
+            throw new IllegalStateException("LLM API returned HTTP " + response.statusCode() + detail);
         }
 
         JsonNode root = objectMapper.readTree(response.body());
@@ -213,6 +215,23 @@ public class LlmClientService {
             throw new IllegalStateException("LLM API returned an empty completion.");
         }
         return text;
+    }
+
+    private String extractErrorDetail(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return "";
+        }
+        try {
+            JsonNode errRoot = objectMapper.readTree(responseBody);
+            String msg = errRoot.path("error").path("message").asText("").trim();
+            if (!msg.isEmpty()) {
+                msg = msg.replaceAll("key=[^&\\s]+", "key=***");
+                return ": " + msg;
+            }
+        } catch (Exception ignored) {
+            // Ignore non-JSON error body
+        }
+        return "";
     }
 
     static String stripCodeFences(String raw) {
