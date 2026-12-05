@@ -136,7 +136,7 @@ public class DeterministicAnalyzerService {
     private static final List<PatternRule> DELIVERABLE_RULES = List.of(
             new PatternRule(Pattern.compile("\\b(\\d+\\s*[- ]?\\s*(?:pages?|screens?|views?))\\b", Pattern.CASE_INSENSITIVE),
                     "Deliverable", "Specified page/screen count: ", "Explicit page or screen count stated.", "page_count"),
-            new PatternRule(Pattern.compile("\\b(e-?commerce\\s+(?:website|site|store|platform)|portfolio\\s+(?:website|site)|landing\\s+page|web\\s+app(?:lication)?|mobile\\s+app|website|web\\s+site|storefront|redesign)\\b", Pattern.CASE_INSENSITIVE),
+            new PatternRule(Pattern.compile("\\b(e-?commerce\\s+(?:website|site|store|platform|app)|portfolio\\s+(?:website|site)|landing\\s+page|web\\s+app(?:lication)?|mobile\\s+app(?:lication)?|android\\s+app|ios\\s+app|web\\s*site|webpage|web\\s+page|website|portal|platform|storefront|online\\s+store|redesign|app)\\b", Pattern.CASE_INSENSITIVE),
                     "Deliverable", "Primary deliverable: ", "Explicit deliverable stated in the request.", null),
             new PatternRule(Pattern.compile("\\b(login\\s+page|dashboard\\s+page|wireframes?|prototype|ui\\/ux\\s+design|brand\\s+identity|logo)\\b", Pattern.CASE_INSENSITIVE),
                     "Deliverable", "Requested deliverable: ", "Explicit deliverable component stated.", null)

@@ -886,6 +886,8 @@
     if (!message) return;
     appendChatMessage('user', message);
     el.chatInput.value = '';
+    const sendBtn = el.chatForm.querySelector('button[type="submit"]');
+    if (sendBtn) sendBtn.disabled = true;
     const typingEl = appendTypingIndicator();
 
     try {
@@ -904,13 +906,24 @@
           }
         })
       });
-      const data = await res.json();
+      const rawBody = await res.text();
+      let data = null;
+      try {
+        data = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        data = null;
+      }
       typingEl.remove();
-      if (!res.ok) throw new Error(data.error || 'Assistant error');
+      if (!res.ok || !data) {
+        throw new Error(data?.error || `Server returned HTTP ${res.status}`);
+      }
       appendChatMessage('bot', data.reply);
     } catch (err) {
       typingEl.remove();
       appendChatMessage('bot', `Error: ${err.message}`);
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      el.chatInput.focus();
     }
   }
 
